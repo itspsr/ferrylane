@@ -20,5 +20,5 @@ reverse.addEventListener('click', () => {
   const from = document.getElementById('from');
   const to = document.getElementById('to');
   [from.textContent, to.textContent] = [to.textContent, from.textContent];
-  document.getElementById('direction').textContent = from.textContent + ' → computer → ' + to.textContent;
+  document.getElementById('direction').textContent = from.textContent + ' → ' + to.textContent;
 });

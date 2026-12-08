@@ -2,6 +2,13 @@
 
 [Website](https://itspsr.github.io/ferrylane/) · [Download the latest release](https://github.com/itspsr/ferrylane/releases/latest)
 
+## Direct phone-to-phone sharing
+Open [FerryLane Direct](https://itspsr.github.io/ferrylane/direct.html) on one phone and choose **Create invite**. Send the invite to the second phone, open it in the browser, then send the reply link back. Paste that reply in the first phone’s original tab and choose **Connect**. Either phone can send. The recipient approves each file and taps **Save**.
+
+Use the same Wi-Fi with client isolation off. Keep both tabs open and share the links privately. WebRTC carries the file directly between browsers. Pairing uses links instead of a signaling server. The receiver holds one file in memory, with a 128 MiB limit. Actual throughput depends on the network and devices.
+
+## Optional computer-hosted room
+
 ![FerryLane transfer room](assets/preview.png)
 
 Send photos, videos, PDFs and other files in either direction using two mobile browsers and one computer on the same Wi-Fi. The computer hosts a temporary shared room. Files travel over the local network and retain their original bytes and filenames.

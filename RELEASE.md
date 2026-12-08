@@ -1,7 +1,5 @@
-Share files in either direction between iPhone and Android through one computer on trusted Wi-Fi. This release includes the Python command-line package, a container image, mobile browser interface, original logo and animated setup guide.
+FerryLane Direct supports up to **4 GiB per file** between iPhone and Android browsers. Open the [transfer page](https://itspsr.github.io/ferrylane/direct.html), pair with a room code, approve the incoming file and tap Save.
 
-**Quick setup:** Download the source ZIP, extract it, and run Start-Windows.cmd or `python3 ferry.py`. Open the printed address on both phones and enter the six-digit code.
+Large transfers use browser-managed disk storage, batched reads and receiver acknowledgements. Both tabs must stay active. Files over 128 MiB require compatible writable storage and sufficient space. Transfer speed varies by network and hardware.
 
-**Python package:** Download the wheel below, install it with `python -m pip install ferrylane-1.0.0-py3-none-any.whl`, then run `ferrylane`. Python 3.9 or later is required.
-
-**Container:** Run `docker run --rm -it -p 8765:8765 ghcr.io/itspsr/ferrylane:1.0.0`. On your phones, use the host computer's Wi-Fi IP address and port 8765. The terminal prints the room code.
+This release includes refreshed preview artwork, an animated walkthrough, the setup guide and search metadata. The optional computer-hosted mode retains its 2 GiB per-file limit. Its Python wheel and source distribution are attached below. The container is available as `ghcr.io/itspsr/ferrylane:1.1.0`.

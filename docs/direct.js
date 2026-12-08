@@ -1,6 +1,9 @@
 'use strict';
 const el = id => document.getElementById(id);
-const limit = 128 * 1024 * 1024;
+const memoryLimit = 128 * 1024 * 1024;
+const batchSize = 1024 * 1024;
+const limit = 4 * 1024 ** 3;
+let savedWorker;
 let pc, channel, outgoing, incoming, savedURL, timer;
 const status = msg => { el('state').textContent = msg; };
 const info = msg => { el('info').textContent = msg; };
@@ -16,6 +19,7 @@ function fail(message) {
   if (channel) channel.onclose = null;
   clearTimeout(timer);
   if (pc && pc.connectionState !== 'closed') pc.close();
+  incoming?.worker?.postMessage({type:'discard'});
   outgoing = incoming = null;
   el('send').disabled = el('accept').disabled = true;
   el('out').hidden = el('reply').hidden = el('request').hidden = true;
@@ -102,10 +106,14 @@ async function transmit(file) {
   const start = performance.now();
   const chunk = Math.min(16384, pc.sctp?.maxMessageSize || 16384);
   for (let offset = 0; offset < file.size;) {
-    while (channel.readyState === 'open' && channel.bufferedAmount > 1024*1024) await pause(4);
-    const block = await file.slice(offset, offset+chunk).arrayBuffer();
-    channel.send(block);
-    offset += block.byteLength;
+    const batch = new Uint8Array(await file.slice(offset, offset + batchSize).arrayBuffer());
+    for (let at = 0; at < batch.length; at += chunk) {
+      while (channel.readyState === 'open' && (channel.bufferedAmount > 2 * batchSize ||
+          (outgoing?.disk && offset - outgoing.ack >= 4 * batchSize))) await pause(4);
+      const packet = batch.subarray(at, at + chunk);
+      channel.send(packet);
+      offset += packet.byteLength;
+    }
     progress(offset,file.size,start);
   }
   control('end');
@@ -116,6 +124,14 @@ function receive(data) {
     if (!incoming?.accepted || !data.byteLength || incoming.bytes + data.byteLength > incoming.size) throw Error();
     incoming.parts.push(data);
     incoming.bytes += data.byteLength;
+    if (incoming.worker && (incoming.bytes - incoming.queued >= batchSize || incoming.bytes === incoming.size)) {
+      const bytes = new Uint8Array(incoming.bytes - incoming.queued);
+      let at = 0;
+      for (const part of incoming.parts) { bytes.set(new Uint8Array(part), at); at += part.byteLength; }
+      incoming.parts = [];
+      incoming.queued = incoming.bytes;
+      incoming.worker.postMessage({type:'write', bytes}, [bytes.buffer]);
+    }
     progress(incoming.bytes,incoming.size,incoming.start);
     return;
   }
@@ -128,31 +144,64 @@ function receive(data) {
     info('Receive ' + incoming.name + ' (' + (m.size/1048576).toFixed(2) + ' MiB)?');
     el('request').hidden = false;
   } else if (m.type === 'accept' && outgoing && !outgoing.started) {
-    outgoing.started = true;
+    outgoing.started = true; outgoing.disk = m.disk === true; outgoing.ack = 0;
     transmit(outgoing.file).catch(() => fail('Sending failed.'));
+  } else if (m.type === 'written' && outgoing?.disk && Number.isSafeInteger(m.offset) &&
+      m.offset >= outgoing.ack && m.offset <= outgoing.file.size) {
+    outgoing.ack = m.offset;
   } else if (m.type === 'decline' && outgoing && !outgoing.started) {
-    outgoing = null; el('send').disabled = false; info('Other phone declined or is busy.');
+    outgoing = null; el('send').disabled = false; info(m.reason === 'storage' ? 'Receiver needs available browser storage for this file.' : 'Other phone declined or is busy.');
   } else if (m.type === 'end' && incoming?.accepted && incoming.bytes === incoming.size) {
-    const blob = new Blob(incoming.parts,{type:'application/octet-stream'});
-    savedURL = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = savedURL; a.download = incoming.name; a.textContent = 'Save ' + incoming.name; a.className = 'save';
-    el('result').replaceChildren(a);
-    incoming = null; el('send').disabled = false; el('progress').value = 1; info('Received. Tap Save to keep the file.'); control('received');
+    if (incoming.worker) incoming.worker.postMessage({type:'finish', size:incoming.size});
+    else finishReceive(new Blob(incoming.parts,{type:'application/octet-stream'}));
   } else if (m.type === 'received' && outgoing?.started) {
     outgoing = null; el('send').disabled = false; info('Received on the other phone.');
   } else throw Error();
 }
+function finishReceive(blob) {
+    savedURL = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = savedURL; a.download = incoming.name; a.textContent = 'Save ' + incoming.name; a.className = 'save';
+    el('result').replaceChildren(a);
+    savedWorker = incoming.worker;
+    incoming = null; el('send').disabled = false; el('progress').value = 1; info('Received. Tap Save to keep the file.'); control('received');
+}
 el('send').onclick = () => {
   const file = el('file').files[0];
-  if (!file || file.size > limit) { info('Choose a file up to 128 MiB.'); return; }
+  if (!file || file.size > limit) { info('Choose a file up to 4 GiB.'); return; }
   outgoing = {file}; el('send').disabled = true; el('progress').value = 0;
   control('offer',{name:file.name,size:file.size}); info('Waiting for the other phone to accept…');
 };
+function acceptFile(disk) {
+  incoming.accepted = true; incoming.start = performance.now();
+  el('progress').value = 0; info('Receiving…'); control('accept', {disk});
+}
 el('accept').onclick = () => {
+  el('request').hidden = true;
   if (savedURL) { URL.revokeObjectURL(savedURL); savedURL = null; el('result').replaceChildren(); }
-  incoming.accepted = true; incoming.start = performance.now(); el('request').hidden = true;
-  el('progress').value = 0; info('Receiving…'); control('accept');
+  savedWorker?.postMessage({type:'discard'}); savedWorker = null;
+  if (incoming.size <= memoryLimit) { acceptFile(false); return; }
+  info('Checking storage on this phone…');
+  const transfer = incoming;
+  function storageError() {
+    if (stopped || transfer !== incoming) return;
+    if (transfer.accepted) { fail('Storage write failed. Check free space.'); return; }
+    info('Large files need free browser storage. Try a regular Safari or Chrome tab and check device space.');
+    control('decline',{reason:'storage'}); incoming = null; el('send').disabled = false;
+  }
+  try {
+    const worker = transfer.worker = new Worker('file-store.js');
+    transfer.queued = 0;
+    worker.onerror = storageError;
+    worker.onmessage = ({data}) => {
+      if (stopped || transfer !== incoming) return;
+      if (data.type === 'ready') acceptFile(true);
+      else if (data.type === 'written') control('written', {offset:data.offset});
+      else if (data.type === 'file') finishReceive(data.file);
+      else storageError();
+    };
+    worker.postMessage({type:'open', size:transfer.size});
+  } catch { storageError(); }
 };
 el('decline').onclick = () => {
   incoming = null; el('request').hidden = true; el('send').disabled = false; control('decline'); info('Declined.');

@@ -1,15 +1,22 @@
-# FerryLane — iPhone ↔ Android Wi-Fi file transfer
+# FerryLane — transfer large files between iPhone and Android
 
-[Website](https://itspsr.github.io/ferrylane/) · [Download the latest release](https://github.com/itspsr/ferrylane/releases/latest)
+![FerryLane large-file sharing](assets/preview.png)
 
-## Direct phone-to-phone sharing
-Open [FerryLane Direct](https://itspsr.github.io/ferrylane/direct.html) on both phones. Tap **Create room** on the first, enter its eight-character code on the second, and tap **Join room**. Either phone can send. The recipient approves each file and taps **Save**.
+[Open phone-to-phone transfer](https://itspsr.github.io/ferrylane/direct.html) · [Website](https://itspsr.github.io/ferrylane/) · [Releases](https://github.com/itspsr/ferrylane/releases/latest)
 
-Use the same Wi-Fi with client isolation off. Keep both tabs open and share the links privately. WebRTC carries the file directly between browsers. Code pairing uses PeerJS Cloud over the internet. WebRTC negotiates a direct route or can use a configured TURN relay. Manual pairing remains available for local use if the signaling service is unreachable. The receiver holds one file in memory, with a 128 MiB limit. Actual throughput depends on the network and devices.
+Send original videos, photos and documents up to **4 GiB per file** between mobile browsers. Open FerryLane on both phones, create a room and enter its eight-character code on the other phone. You can also copy a short room link. Choose a file, approve it on the receiver, then tap **Save**. Keep both tabs active through completion.
+
+![Phone-to-phone sharing walkthrough](assets/walkthrough.gif)
+
+### Large files and speed
+
+Above 128 MiB, the receiver writes batches to browser-managed device storage. The sender waits for disk acknowledgements to bound queued data. Large transfers require a browser with Origin Private File System synchronous access in a worker, enough browser quota, and space for the final download. A receiver that cannot open storage reports an error before accepting the file. Save the current download before receiving the next one. An interrupted transfer must be sent again.
+
+The app displays measured MiB/s during transfer. Throughput depends on the route, both radios, browser and storage. Room-code pairing uses PeerJS Cloud; WebRTC can use a direct route or a TURN relay. Manual pairing is available from the transfer page.
 
 ## Optional computer-hosted room
 
-![FerryLane transfer room](assets/preview.png)
+
 
 Send photos, videos, PDFs and other files in either direction using two mobile browsers and one computer on the same Wi-Fi. The computer hosts a temporary shared room. Files travel over the local network and retain their original bytes and filenames.
 
@@ -19,16 +26,16 @@ Send photos, videos, PDFs and other files in either direction using two mobile b
 2. **Join on both phones.** Connect both phones and the computer to the same trusted Wi-Fi. Open the exact **http://** address printed in the terminal in Safari on iPhone and Chrome on Android. Enter the six-digit code on each phone. Allow local network access if prompted.
 3. **Send and save.** Tap **Choose files to send** on either device. When the upload finishes, tap **Save** on the other device. Look in the browser’s Downloads or Files app. Reverse the roles to send back. Each receiver needs to save a copy before the host closes.
 
-![Animated walkthrough of joining, sending and saving](assets/walkthrough.gif)
+
 
 ## Install the Python package
 
- Download the wheel below, install it with `python -m pip install ferrylane-1.0.0-py3-none-any.whl`, then run `ferrylane`. Python 3.9 or later is required.
+ Download the wheel below, install it with `python -m pip install ferrylane-1.1.0-py3-none-any.whl`, then run `ferrylane`. Python 3.9 or later is required.
 
 
 ## Container package
 
-Run `docker run --rm -it -p 8765:8765 ghcr.io/itspsr/ferrylane:1.0.0`. On your phones, use the host computer's Wi-Fi IP address and port 8765. The terminal prints the room code.
+Run `docker run --rm -it -p 8765:8765 ghcr.io/itspsr/ferrylane:1.1.0`. On your phones, use the host computer's Wi-Fi IP address and port 8765. The terminal prints the room code.
 
 ## How the room works
 

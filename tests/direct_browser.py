@@ -1,4 +1,7 @@
 """Exercise FerryLane's two-tab WebRTC flow with the Playwright Chromium browser."""
+import hashlib
+import tempfile
+import time
 import os
 import threading
 from functools import partial
@@ -25,6 +28,27 @@ def transfer(sender, receiver, size):
     assert download.value.suggested_filename == filename
     assert download.value.path().read_bytes() == data
     sender.get_by_text("Received on the other phone.").wait_for()
+
+
+def large_transfer(sender, receiver, size):
+    with tempfile.TemporaryDirectory() as temp:
+        path = Path(temp) / "Camera-original.bin"
+        with path.open("wb") as file:
+            file.truncate(size)
+            for offset in (0, size // 2, size - 4096):
+                file.seek(offset)
+                file.write(os.urandom(4096))
+        sender.locator("#file").set_input_files(str(path))
+        sender.locator("#send").click()
+        start = time.monotonic()
+        receiver.locator("#accept").click()
+        receiver.get_by_text("Received. Tap Save to keep the file.").wait_for(timeout=300000)
+        elapsed = time.monotonic() - start
+        with receiver.expect_download() as download:
+            receiver.locator("#result a").click()
+        with path.open("rb") as source, download.value.path().open("rb") as saved:
+            assert hashlib.file_digest(source, "sha256").digest() == hashlib.file_digest(saved, "sha256").digest()
+        print(f"Verified {size // 1048576} MiB in {elapsed:.1f}s ({size/1048576/elapsed:.1f} MiB/s), CI loopback", flush=True)
 
 
 with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as playwright:
@@ -54,6 +78,10 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         transfer(first, second, 8 * 1024 * 1024)
         transfer(second, first, 2 * 1024 * 1024)
         transfer(first, second, 0)
+        if os.environ.get("LARGE_TRANSFER"):
+            large_transfer(first, second, 1024 ** 3)
+        elif mixed:
+            large_transfer(first, second, 129 * 1024 ** 2)
         first.context.close()
         second.context.close()
     browser.close()

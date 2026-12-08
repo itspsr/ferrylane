@@ -29,7 +29,7 @@ def transfer(sender, receiver, size):
 
 with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as playwright:
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    browser = playwright.chromium.launch(args=["--disable-features=WebRtcHideLocalIpsWithMdns"])
+    browser = playwright.chromium.launch(channel="chrome", args=["--disable-features=WebRtcHideLocalIpsWithMdns"])
     first, second = [browser.new_context(viewport={"width": width, "height": 840}).new_page()
                      for width in (390, 412)]
     first.goto(f"http://127.0.0.1:{server.server_port}/direct.html")

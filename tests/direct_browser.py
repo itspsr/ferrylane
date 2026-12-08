@@ -42,7 +42,14 @@ def large_transfer(sender, receiver, size):
         sender.locator("#send").click()
         start = time.monotonic()
         receiver.locator("#accept").click()
-        receiver.get_by_text("Received. Tap Save to keep the file.").wait_for(timeout=300000)
+        deadline = start + 300
+        while not receiver.get_by_text("Received. Tap Save to keep the file.").is_visible():
+            state = [p.locator("#state").inner_text() + " " + p.locator("#info").inner_text()
+                     for p in (sender, receiver)]
+            print("Transfer status:", state, flush=True)
+            if time.monotonic() >= deadline or any("declined" in x or "storage." in x or "Retry pairing" in x for x in state):
+                raise AssertionError(state)
+            time.sleep(2)
         elapsed = time.monotonic() - start
         with receiver.expect_download() as download:
             receiver.locator("#result a").click()

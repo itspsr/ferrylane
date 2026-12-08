@@ -69,6 +69,8 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             if mixed and engine is webkit:
                 # Regular browsing grants persistent website storage for multi-GB downloads.
                 return playwright.webkit.launch_persistent_context("", **options).new_page()
+            if os.environ.get("LARGE_TRANSFER"):
+                return playwright.chromium.launch_persistent_context("", channel="chrome", **options).new_page()
             return engine.new_context(**options).new_page()
         first, second = device(host, 390), device(guest, 412)
         first.goto(f"http://127.0.0.1:{server.server_port}/direct.html")

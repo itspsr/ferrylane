@@ -10,7 +10,7 @@ Send original videos, photos and documents up to **4 GiB per file** between mobi
 
 ### Large files and speed
 
-Above 128 MiB, the receiver writes batches to browser-managed device storage. The sender waits for disk acknowledgements to bound queued data. Large transfers require a browser with Origin Private File System synchronous access in a worker, enough browser quota, and space for the final download. A receiver that cannot open storage reports an error before accepting the file. Save the current download before receiving the next one. An interrupted transfer must be sent again.
+Above 128 MiB, the receiver writes batches to browser-managed device storage. The sender waits for disk acknowledgements to bound queued data. Large transfers require a browser with writable private file storage or IndexedDB blob storage, enough browser quota, and space for the final download. A receiver that cannot open storage reports an error before accepting the file. Save the current download before receiving the next one. An interrupted transfer must be sent again.
 
 The app displays measured MiB/s during transfer. Throughput depends on the route, both radios, browser and storage. Room-code pairing uses PeerJS Cloud; WebRTC can use a direct route or a TURN relay. Manual pairing is available from the transfer page.
 

@@ -3,9 +3,9 @@
 [Website](https://itspsr.github.io/ferrylane/) · [Download the latest release](https://github.com/itspsr/ferrylane/releases/latest)
 
 ## Direct phone-to-phone sharing
-Open [FerryLane Direct](https://itspsr.github.io/ferrylane/direct.html) on one phone and choose **Create invite**. Send the invite to the second phone, open it in the browser, then send the reply link back. Paste that reply in the first phone’s original tab and choose **Connect**. Either phone can send. The recipient approves each file and taps **Save**.
+Open [FerryLane Direct](https://itspsr.github.io/ferrylane/direct.html) on both phones. Tap **Create room** on the first, enter its eight-character code on the second, and tap **Join room**. Either phone can send. The recipient approves each file and taps **Save**.
 
-Use the same Wi-Fi with client isolation off. Keep both tabs open and share the links privately. WebRTC carries the file directly between browsers. Pairing uses links instead of a signaling server. The receiver holds one file in memory, with a 128 MiB limit. Actual throughput depends on the network and devices.
+Use the same Wi-Fi with client isolation off. Keep both tabs open and share the links privately. WebRTC carries the file directly between browsers. Code pairing uses PeerJS Cloud over the internet. WebRTC negotiates a direct route or can use a configured TURN relay. Manual pairing remains available for local use if the signaling service is unreachable. The receiver holds one file in memory, with a 128 MiB limit. Actual throughput depends on the network and devices.
 
 ## Optional computer-hosted room
 

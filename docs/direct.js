@@ -6,14 +6,20 @@ const status = msg => { el('state').textContent = msg; };
 const info = msg => { el('info').textContent = msg; };
 const control = (type, fields = {}) => channel.send(JSON.stringify({type, ...fields}));
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+let broker, pending;
+let stopped = false;
 function fail(message) {
+  if (stopped) return;
+  stopped = true;
+  el('quick').hidden = true;
+  if (broker) broker.destroy();
   if (channel) channel.onclose = null;
   clearTimeout(timer);
   if (pc && pc.connectionState !== 'closed') pc.close();
   outgoing = incoming = null;
   el('send').disabled = el('accept').disabled = true;
   el('out').hidden = el('reply').hidden = el('request').hidden = true;
-  status(message + ' Start a new session to reconnect.');
+  status(message + ' Tap Retry pairing to start again.');
 }
 function decode(link, type) {
   const url = new URL(link);
@@ -151,6 +157,76 @@ el('accept').onclick = () => {
 el('decline').onclick = () => {
   incoming = null; el('request').hidden = true; el('send').disabled = false; control('decline'); info('Declined.');
 };
+const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function randomCode() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(8)), n => alphabet[n % alphabet.length]).join('');
+}
+function bindPeer(conn) {
+  if (pending || stopped) { conn.close(); return; }
+  pending = conn;
+  clearTimeout(timer);
+  timer = setTimeout(() => fail('Phones could not establish a network route. Try a private Wi-Fi network or a phone hotspot.'), 45000);
+  conn.on('open', () => {
+    clearTimeout(timer);
+    pc = conn.peerConnection;
+    channel = conn.dataChannel;
+    el('quick').hidden = true;
+    el('room').hidden = false;
+    status('Connected. Either phone can send a file.');
+  });
+  conn.on('data', data => { try { receive(data); } catch { fail('Transfer interrupted.'); } });
+  conn.on('close', () => fail('The other phone disconnected.'));
+  conn.on('error', () => fail('The connection was interrupted.'));
+}
+function pair(target) {
+  if (broker || stopped) return;
+  const code = randomCode();
+  el('create').hidden = el('join').hidden = true;
+  status('Contacting the pairing service…');
+  timer = setTimeout(() => fail('The pairing service did not respond. Check your internet connection or use Manual pairing.'), 25000);
+  try {
+    broker = new Peer('ferrylane-' + code);
+    broker.on('error', error => {
+      if (channel?.readyState === 'open' && error.type === 'network') return;
+      const reasons = {
+        'peer-unavailable': 'Room unavailable. Check the code and keep the first phone’s tab open.',
+        'unavailable-id': 'That room code was already taken.',
+        'network': 'Cannot reach the pairing service. Check internet access or use Manual pairing.',
+        'server-error': 'Pairing service unavailable. Try Manual pairing.'
+      };
+      fail(reasons[error.type] || 'Could not connect. Check internet access and try again.');
+    });
+    broker.on('open', () => {
+      if (stopped) return;
+      clearTimeout(timer);
+      if (target) {
+        status('Connecting to room…');
+        bindPeer(broker.connect('ferrylane-' + target, {serialization:'raw', reliable:true}));
+      } else {
+        el('display').textContent = code;
+        el('roomCode').hidden = false;
+        status('Enter this code on the second phone. Keep this tab open.');
+      }
+    });
+    broker.on('connection', conn => {
+      if (target || conn.serialization !== 'raw') { conn.close(); return; }
+      bindPeer(conn);
+    });
+    broker.on('disconnected', () => {
+      if (!stopped && !pending) fail('Lost contact with the pairing service.');
+    });
+  } catch { fail('Cannot start WebRTC pairing in this browser.'); }
+}
+el('create').onclick = () => pair(null);
+el('join').onsubmit = event => {
+  event.preventDefault();
+  pair(el('code').value.trim().toUpperCase());
+};
+if (location.hash || new URLSearchParams(location.search).has('manual')) {
+  el('quick').hidden = true;
+  el('start').hidden = false;
+  status('Manual mode: create an invite on the first phone.');
+}
 if (location.hash) {
   try { decode(location.href,'offer'); begin(true); }
   catch { el('start').hidden = true; status('If this is a reply link, paste it into the first phone’s original tab.'); }

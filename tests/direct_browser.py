@@ -30,22 +30,30 @@ def transfer(sender, receiver, size):
 with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as playwright:
     threading.Thread(target=server.serve_forever, daemon=True).start()
     browser = playwright.chromium.launch(channel="chrome", args=["--disable-features=WebRtcHideLocalIpsWithMdns"])
-    first, second = [browser.new_context(viewport={"width": width, "height": 840}).new_page()
-                     for width in (390, 412)]
-    first.goto(f"http://127.0.0.1:{server.server_port}/direct.html")
-    second.goto(first.url)
-    first.locator("#create").click()
-    first.locator("#roomCode").wait_for()
-    second.locator("#code").fill("abc")
-    second.locator("#join button").click()
-    assert second.locator("#codeHint").inner_text() == "3 of 8 characters entered."
-    second.locator("#code").fill("IO01ABCD")
-    assert second.locator("#code").get_attribute("aria-invalid") == "true"
-    code = first.locator("#display").inner_text().lower()
-    second.locator("#code").fill(" " + code[:4] + "-" + code[4:] + " ")
-    for page in (first, second):
-        page.locator("#room").wait_for()
-    transfer(first, second, 8 * 1024 * 1024)
-    transfer(second, first, 2 * 1024 * 1024)
-    transfer(first, second, 0)
+    mixed = os.environ.get("MIXED_BROWSERS") == "1"
+    webkit = playwright.webkit.launch() if mixed else browser
+    for host, guest in ((webkit, browser), (browser, webkit)) if mixed else ((browser, browser),):
+        first = host.new_context(is_mobile=True, has_touch=True, viewport={"width":390,"height":844}).new_page()
+        second = guest.new_context(is_mobile=True, has_touch=True, viewport={"width":412,"height":840}).new_page()
+        first.goto(f"http://127.0.0.1:{server.server_port}/direct.html")
+        second.goto(first.url)
+        first.locator("#create").click()
+        first.locator("#roomCode").wait_for()
+        second.locator("#code").fill("abc")
+        second.locator("#join button").click()
+        assert second.locator("#codeHint").inner_text() == "3 of 8 characters entered."
+        second.locator("#code").fill("IO01ABCD")
+        assert second.locator("#code").get_attribute("aria-invalid") == "true"
+        code = first.locator("#display").inner_text().lower()
+        if mixed and host is browser:
+            second.goto(first.locator("#shortInvite").get_attribute("href"))
+        else:
+            second.locator("#code").fill(" " + code[:4] + "-" + code[4:] + " ")
+        for page in (first, second):
+            page.locator("#room").wait_for()
+        transfer(first, second, 8 * 1024 * 1024)
+        transfer(second, first, 2 * 1024 * 1024)
+        transfer(first, second, 0)
+        first.context.close()
+        second.context.close()
     browser.close()

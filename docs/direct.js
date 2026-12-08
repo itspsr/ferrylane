@@ -100,7 +100,7 @@ function progress(bytes, size, start) {
 }
 async function transmit(file) {
   const start = performance.now();
-  const chunk = Math.min(65536, pc.sctp?.maxMessageSize || 16384);
+  const chunk = Math.min(16384, pc.sctp?.maxMessageSize || 16384);
   for (let offset = 0; offset < file.size;) {
     while (channel.readyState === 'open' && channel.bufferedAmount > 1024*1024) await pause(4);
     const block = await file.slice(offset, offset+chunk).arrayBuffer();
@@ -188,7 +188,8 @@ function pair(target) {
   try {
     broker = new Peer('ferrylane-' + code);
     broker.on('error', error => {
-      if (channel?.readyState === 'open' && error.type === 'network') return;
+      if (error.type === 'network' && (channel?.readyState === 'open' ||
+          (!target && broker.id && !pending && !broker.destroyed))) return;
       const reasons = {
         'peer-unavailable': 'Room unavailable. Check the code and keep the first phone’s tab open.',
         'unavailable-id': 'That room code was already taken.',
@@ -205,6 +206,9 @@ function pair(target) {
         bindPeer(broker.connect('ferrylane-' + target, {serialization:'raw', reliable:true}));
       } else {
         el('display').textContent = code;
+        const invite = new URL(location.pathname, location.origin);
+        invite.searchParams.set('room', code);
+        el('shortInvite').href = invite.href;
         el('roomCode').hidden = false;
         status('Enter this code on the second phone. Keep this tab open.');
       }
@@ -214,7 +218,11 @@ function pair(target) {
       bindPeer(conn);
     });
     broker.on('disconnected', () => {
-      if (!stopped && !pending) fail('Lost contact with the pairing service.');
+      if (stopped || pending || target) return;
+      status('Room paused. Restoring the pairing connection…');
+      clearTimeout(timer);
+      timer = setTimeout(() => fail('Room registration expired.'), 25000);
+      if (!document.hidden && !broker.destroyed) broker.reconnect();
     });
   } catch { fail('Cannot start WebRTC pairing in this browser.'); }
 }
@@ -253,4 +261,23 @@ if (location.hash || new URLSearchParams(location.search).has('manual')) {
 if (location.hash) {
   try { decode(location.href,'offer'); begin(true); }
   catch { el('start').hidden = true; status('If this is a reply link, paste it into the first phone’s original tab.'); }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && !stopped && !pending && broker?.disconnected && !broker.destroyed) {
+    broker.reconnect();
+  }
+});
+el('copyInvite').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(el('shortInvite').href);
+    status('Room link copied. Open it in the other phone’s browser.');
+  } catch {
+    status('Press and hold Room link to copy it, or enter the code on the other phone.');
+  }
+};
+const linkedRoom = new URLSearchParams(location.search).get('room');
+if (linkedRoom && !location.hash && !el('quick').hidden) {
+  codeInput.value = linkedRoom;
+  joinCurrentCode();
 }

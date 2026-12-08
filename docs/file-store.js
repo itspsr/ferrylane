@@ -8,11 +8,11 @@ self.onmessage = async ({data}) => {
   try {
     if (data.type === 'open') {
       root = await navigator.storage.getDirectory();
-      const quota = await navigator.storage.estimate();
+      const quota = await navigator.storage.estimate?.() || {};
       if (quota.quota && quota.quota - (quota.usage || 0) < data.size) throw Error('Insufficient browser storage.');
       directory = 'ferrylane-' + Date.now() + '-' + crypto.randomUUID();
       // Clear abandoned transfers after a day.
-      for await (const name of root.keys()) {
+      for await (const name of root.keys?.() || []) {
         const stamp = /^ferrylane-(\d{13})-/.exec(name);
         if (stamp && Date.now() - Number(stamp[1]) > 86400000)
           await root.removeEntry(name, {recursive:true}).catch(() => {});

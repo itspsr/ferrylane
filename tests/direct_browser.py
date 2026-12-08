@@ -47,7 +47,7 @@ def large_transfer(sender, receiver, size):
             state = [p.locator("#state").inner_text() + " " + p.locator("#info").inner_text()
                      for p in (sender, receiver)]
             print("Transfer status:", state, flush=True)
-            if time.monotonic() >= deadline or any("declined" in x or "storage." in x or "Retry pairing" in x for x in state):
+            if time.monotonic() >= deadline or any("declined" in x or "Could not open file storage" in x or "Receiver needs available" in x or "Retry pairing" in x for x in state):
                 raise AssertionError(state)
             time.sleep(2)
         elapsed = time.monotonic() - start
@@ -64,8 +64,13 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     mixed = os.environ.get("MIXED_BROWSERS") == "1"
     webkit = playwright.webkit.launch() if mixed else browser
     for host, guest in ((webkit, browser), (browser, webkit)) if mixed else ((browser, browser),):
-        first = host.new_context(is_mobile=True, has_touch=True, viewport={"width":390,"height":844}).new_page()
-        second = guest.new_context(is_mobile=True, has_touch=True, viewport={"width":412,"height":840}).new_page()
+        def device(engine, width):
+            options = dict(is_mobile=True, has_touch=True, viewport={"width":width,"height":844})
+            if mixed and engine is webkit:
+                # Regular browsing grants persistent website storage for multi-GB downloads.
+                return playwright.webkit.launch_persistent_context("", **options).new_page()
+            return engine.new_context(**options).new_page()
+        first, second = device(host, 390), device(guest, 412)
         first.goto(f"http://127.0.0.1:{server.server_port}/direct.html")
         second.goto(first.url)
         first.locator("#create").click()

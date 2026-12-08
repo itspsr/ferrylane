@@ -183,10 +183,10 @@ el('accept').onclick = () => {
   if (incoming.size <= memoryLimit) { acceptFile(false); return; }
   info('Checking storage on this phone…');
   const transfer = incoming;
-  function storageError() {
+  function storageError(detail) {
     if (stopped || transfer !== incoming) return;
     if (transfer.accepted) { fail('Storage write failed. Check free space.'); return; }
-    info('Large files need free browser storage. Try a regular Safari or Chrome tab and check device space.');
+    info('Could not open file storage. ' + (typeof detail === 'string' ? detail + ' ' : '') + 'Try a regular browser tab with more free space.');
     control('decline',{reason:'storage'}); incoming = null; el('send').disabled = false;
   }
   try {
@@ -198,7 +198,7 @@ el('accept').onclick = () => {
       if (data.type === 'ready') acceptFile(true);
       else if (data.type === 'written') control('written', {offset:data.offset});
       else if (data.type === 'file') finishReceive(data.file);
-      else storageError();
+      else storageError(data.message);
     };
     worker.postMessage({type:'open', size:transfer.size});
   } catch { storageError(); }

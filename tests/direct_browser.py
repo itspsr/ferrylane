@@ -29,7 +29,7 @@ def transfer(sender, receiver, size):
 
 with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as playwright:
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    browser = playwright.chromium.launch(channel="chrome", args=["--disable-features=WebRtcHideLocalIpsWithMdns"])
+    browser = playwright.chromium.launch(channel=None if os.environ.get("BUNDLED_CHROMIUM") else "chrome", args=["--disable-features=WebRtcHideLocalIpsWithMdns"])
     mixed = os.environ.get("MIXED_BROWSERS") == "1"
     webkit = playwright.webkit.launch() if mixed else browser
     for host, guest in ((webkit, browser), (browser, webkit)) if mixed else ((browser, browser),):

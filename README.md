@@ -1,5 +1,7 @@
 # FerryLane — iPhone ↔ Android Wi-Fi file transfer
 
+[Website](https://itspsr.github.io/ferrylane/) · [Download the latest release](https://github.com/itspsr/ferrylane/releases/latest)
+
 ![FerryLane transfer room](assets/preview.png)
 
 Send photos, videos, PDFs and other files in either direction using two mobile browsers and one computer on the same Wi-Fi. The computer hosts a temporary shared room. Files travel over the local network and retain their original bytes and filenames.
@@ -11,6 +13,15 @@ Send photos, videos, PDFs and other files in either direction using two mobile b
 3. **Send and save.** Tap **Choose files to send** on either device. When the upload finishes, tap **Save** on the other device. Look in the browser’s Downloads or Files app. Reverse the roles to send back. Each receiver needs to save a copy before the host closes.
 
 ![Animated walkthrough of joining, sending and saving](assets/walkthrough.gif)
+
+## Install the Python package
+
+ Download the wheel below, install it with `python -m pip install ferrylane-1.0.0-py3-none-any.whl`, then run `ferrylane`. Python 3.9 or later is required.
+
+
+## Container package
+
+Run `docker run --rm -it -p 8765:8765 ghcr.io/itspsr/ferrylane:1.0.0`. On your phones, use the host computer's Wi-Fi IP address and port 8765. The terminal prints the room code.
 
 ## How the room works
 
@@ -33,4 +44,4 @@ Everyone with the code and network access can upload and download all room files
 
 ## Source and license
 
-Python standard library server in `ferry.py`, mobile browser interface in `index.html`, original app icon and demo media in `assets/`. Apache License 2.0. The page includes a descriptive search title, description and social preview metadata. Public search indexing requires a publicly accessible project or documentation page.
+Python standard library server in `ferrylane/server.py`, mobile browser interface in `ferrylane/index.html`, original app icon and demo media in `assets/`. Apache License 2.0. The page includes a descriptive search title, description and social preview metadata. Public search indexing requires a publicly accessible project or documentation page.

@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ferrylane"
+version = "1.0.0"
+description = "Share original files between iPhone and Android over local Wi-Fi."
+readme = "README.md"
+requires-python = ">=3.9"
+license = {file = "LICENSE"}
+keywords = ["wifi", "file-transfer", "iphone", "android", "local-network"]
+
+[project.urls]
+Homepage = "https://itspsr.github.io/ferrylane/"
+Repository = "https://github.com/itspsr/ferrylane"
+
+[project.scripts]
+ferrylane = "ferrylane.server:main"
+
+[tool.setuptools]
+packages = ["ferrylane"]
+
+[tool.setuptools.package-data]
+ferrylane = ["index.html", "logo.png"]

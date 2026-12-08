@@ -36,8 +36,13 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     second.goto(first.url)
     first.locator("#create").click()
     first.locator("#roomCode").wait_for()
-    second.locator("#code").fill(first.locator("#display").inner_text())
+    second.locator("#code").fill("abc")
     second.locator("#join button").click()
+    assert second.locator("#codeHint").inner_text() == "3 of 8 characters entered."
+    second.locator("#code").fill("IO01ABCD")
+    assert second.locator("#code").get_attribute("aria-invalid") == "true"
+    code = first.locator("#display").inner_text().lower()
+    second.locator("#code").fill(" " + code[:4] + "-" + code[4:] + " ")
     for page in (first, second):
         page.locator("#room").wait_for()
     transfer(first, second, 8 * 1024 * 1024)

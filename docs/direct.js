@@ -164,6 +164,7 @@ function randomCode() {
 function bindPeer(conn) {
   if (pending || stopped) { conn.close(); return; }
   pending = conn;
+  status('Room found. Opening the file connection…');
   clearTimeout(timer);
   timer = setTimeout(() => fail('Phones could not establish a network route. Try a private Wi-Fi network or a phone hotspot.'), 45000);
   conn.on('open', () => {
@@ -218,10 +219,32 @@ function pair(target) {
   } catch { fail('Cannot start WebRTC pairing in this browser.'); }
 }
 el('create').onclick = () => pair(null);
-el('join').onsubmit = event => {
-  event.preventDefault();
-  pair(el('code').value.trim().toUpperCase());
-};
+const codeInput = el('code');
+let autoJoin;
+function readCode(submitted) {
+  const code = codeInput.value.normalize('NFKC').replace(/[\s-]/g, '').toUpperCase();
+  const badCharacter = Array.from(code).some(ch => !alphabet.includes(ch));
+  let hint = '';
+  if (badCharacter) hint = 'Check the characters. Room codes never contain I, O, 0 or 1.';
+  else if (code.length > 8) hint = 'Enter just the eight characters shown on the first phone.';
+  else if (code.length < 8 && (submitted || code.length)) hint = code.length + ' of 8 characters entered.';
+  el('codeHint').textContent = hint;
+  codeInput.setAttribute('aria-invalid', String(badCharacter || code.length > 8 || (submitted && code.length < 8)));
+  return !badCharacter && code.length === 8 ? code : null;
+}
+function joinCurrentCode() {
+  clearTimeout(autoJoin);
+  const code = readCode(true);
+  if (code) {
+    codeInput.blur();
+    pair(code);
+  } else codeInput.focus();
+}
+codeInput.addEventListener('input', event => {
+  clearTimeout(autoJoin);
+  if (!event.isComposing && readCode(false)) autoJoin = setTimeout(joinCurrentCode, 400);
+});
+el('join').onsubmit = event => { event.preventDefault(); joinCurrentCode(); };
 if (location.hash || new URLSearchParams(location.search).has('manual')) {
   el('quick').hidden = true;
   el('start').hidden = false;

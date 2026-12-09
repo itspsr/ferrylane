@@ -5,6 +5,7 @@ const blockHex = buffer => Array.from(new Uint8Array(buffer), n => n.toString(16
 const blockHash = async bytes => blockHex(await crypto.subtle.digest('SHA-256', bytes));
 const hashList = hashes => blockHash(new TextEncoder().encode(hashes.join('')));
 const formatSize = bytes => bytes < 1048576 ? Math.ceil(bytes/1024)+' KiB' : (bytes/1048576).toFixed(1)+' MiB';
+const retainedDownloads = new Map();
 let batch, storageDB, packetQueue = Promise.resolve(), latestSpace;
 const diagnosticEvents = [];
 function diagnostic(stage) {
@@ -68,7 +69,7 @@ async function cancelBatch(local, reason='Transfer cancelled.') {
   if (local && channel?.readyState==='open') sendEvent('cancel');
   resetBatch(reason);
   if (active.side==='receive') {
-    for (const f of active.files) await removePartial(f.id);
+    for (const f of active.files) if (!retainedDownloads.has(f.id)) await removePartial(f.id);
   }
 }
 function disconnectBatch() {
@@ -166,11 +167,27 @@ async function finishFile() {
   if(active.offset!==f.size || await hashList(active.hashes)!==f.id)throw Error('File verification failed');
   const parts=await blocks(s=>s.getAll(range(f.id)));
   if(batch!==active)return;
-  const blob=new Blob(parts,{type:'application/octet-stream'});
+  const assembled=new Blob(parts,{type:'application/octet-stream'});
+  const blob=f.size<=memoryLimit ? new Blob([await assembled.arrayBuffer()],{type:'application/octet-stream'}) : assembled;
+  if(batch!==active)return;
   const link=document.createElement('a'); link.className='save';link.download=f.name;
   link.href=URL.createObjectURL(blob);link.textContent='Save '+f.name;
-  const row=document.createElement('div');row.append(link);el('result').append(row);
-  await removePartial(f.id);
+  const row=document.createElement('div');
+  const dismiss=document.createElement('button');
+  dismiss.textContent='Remove';
+  dismiss.setAttribute('aria-label','Remove received '+f.name);
+  retainedDownloads.set(f.id,(retainedDownloads.get(f.id)||0)+1);
+  dismiss.onclick=async()=>{
+    URL.revokeObjectURL(link.href);
+    row.remove();
+    const remaining=retainedDownloads.get(f.id)-1;
+    if(remaining)retainedDownloads.set(f.id,remaining);
+    else {
+      retainedDownloads.delete(f.id);
+      if(!batch?.files.some(file=>file.id===f.id))await removePartial(f.id);
+    }
+  };
+  row.append(link,' ',dismiss);el('result').append(row);
   if(batch!==active)return;
   sendEvent('done');active.index++;
   if(active.index===active.files.length)resetBatch('Received. Tap Save to keep the file.');

@@ -30,12 +30,12 @@ Send photos, videos, PDFs and other files in either direction using two mobile b
 
 ## Install the Python package
 
- Download the wheel below, install it with `python -m pip install ferrylane-1.1.0-py3-none-any.whl`, then run `ferrylane`. Python 3.9 or later is required.
+ Download the wheel below, install it with `python -m pip install ferrylane-1.1.1-py3-none-any.whl`, then run `ferrylane`. Python 3.9 or later is required.
 
 
 ## Container package
 
-Run `docker run --rm -it -p 8765:8765 ghcr.io/itspsr/ferrylane:1.1.0`. On your phones, use the host computer's Wi-Fi IP address and port 8765. The terminal prints the room code.
+Run `docker run --rm -it -p 8765:8765 ghcr.io/itspsr/ferrylane:1.1.1`. On your phones, use the host computer's Wi-Fi IP address and port 8765. The terminal prints the room code.
 
 ## How the room works
 
@@ -59,3 +59,11 @@ Everyone with the code and network access can upload and download all room files
 ## Source and license
 
 Python standard library server in `ferrylane/server.py`, mobile browser interface in `ferrylane/index.html`, original app icon and demo media in `assets/`. Apache License 2.0. The page includes a descriptive search title, description and social preview metadata. Public search indexing requires a publicly accessible project or documentation page.
+
+## Support FerryLane
+
+If you love my work on FerryLane, you can support its development with a Bitcoin donation. Scan the QR code or copy this address into your Bitcoin wallet.
+
+`bc1qgragphxhay3882rktetftvtkwejewskmaxtj64`
+
+<img src="assets/btc-donation.png" alt="Bitcoin donation QR code for FerryLane" width="180">

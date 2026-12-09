@@ -10,10 +10,10 @@ const info = msg => { el('info').textContent = msg; };
 const control = (type, fields = {}) => channel.send(JSON.stringify({type, ...fields}));
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 let broker, pending;
-let stopped = false;
+let stopped = false, enhanced = false;
 function fail(message) {
   if (stopped) return;
-  stopped = true;
+  stopped = true; diagnostic('Connection closed'); disconnectBatch();
   el('quick').hidden = true;
   if (broker) broker.destroy();
   if (channel) channel.onclose = null;
@@ -120,6 +120,8 @@ async function transmit(file) {
   info('Waiting for receipt…');
 }
 function receive(data) {
+  if(data === '{"ferrylaneVersion":2}') { enhanced=true; return; }
+  if(enhanced) { enqueuePacket(data); return; }
   if (data instanceof ArrayBuffer) {
     if (!incoming?.accepted || !data.byteLength || incoming.bytes + data.byteLength > incoming.size) throw Error();
     incoming.parts.push(data);
@@ -167,6 +169,8 @@ function finishReceive(blob) {
     incoming = null; el('send').disabled = false; el('progress').value = 1; info('Received. Tap Save to keep the file.'); control('received');
 }
 el('send').onclick = () => {
+  if(enhanced) { offerFiles(); return; }
+  if(el('file').files.length>1){info('For multi-file transfer, open the current direct page on both phones.');return;}
   const file = el('file').files[0];
   if (!file || file.size > limit) { info('Choose a file up to 4 GiB.'); return; }
   outgoing = {file}; el('send').disabled = true; el('progress').value = 0;
@@ -177,6 +181,7 @@ function acceptFile(disk) {
   el('progress').value = 0; info('Receiving…'); control('accept', {disk});
 }
 el('accept').onclick = () => {
+  if(batch){ el('request').hidden=true;startReceive().catch(()=>cancelBatch(true,'Cannot open receive storage.'));return; }
   el('request').hidden = true;
   if (savedURL) { URL.revokeObjectURL(savedURL); savedURL = null; el('result').replaceChildren(); }
   savedWorker?.postMessage({type:'discard'}); savedWorker = null;
@@ -204,6 +209,7 @@ el('accept').onclick = () => {
   } catch { storageError(); }
 };
 el('decline').onclick = () => {
+  if(batch){cancelBatch(true);return;}
   incoming = null; el('request').hidden = true; el('send').disabled = false; control('decline'); info('Declined.');
 };
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -212,7 +218,7 @@ function randomCode() {
 }
 function bindPeer(conn) {
   if (pending || stopped) { conn.close(); return; }
-  pending = conn;
+  pending = conn; diagnostic('Room found; negotiating WebRTC');
   status('Room found. Opening the file connection…');
   clearTimeout(timer);
   timer = setTimeout(() => fail('Phones could not establish a network route. Try a private Wi-Fi network or a phone hotspot.'), 45000);
@@ -220,6 +226,10 @@ function bindPeer(conn) {
     clearTimeout(timer);
     pc = conn.peerConnection;
     channel = conn.dataChannel;
+    diagnostic('WebRTC data channel open');
+    if (conn.metadata?.ferryVersion===2 && hostRole) {
+      enhanced = true; channel.send('{"ferrylaneVersion":2}');
+    }
     el('quick').hidden = true;
     el('room').hidden = false;
     status('Connected. Either phone can send a file.');
@@ -228,8 +238,10 @@ function bindPeer(conn) {
   conn.on('close', () => fail('The other phone disconnected.'));
   conn.on('error', () => fail('The connection was interrupted.'));
 }
+let hostRole = false;
 function pair(target) {
   if (broker || stopped) return;
+  hostRole=!target; diagnostic(target?'Joining room':'Registering room');
   const code = randomCode();
   el('create').hidden = el('join').hidden = true;
   status('Contacting the pairing service…');
@@ -245,6 +257,7 @@ function pair(target) {
         'network': 'Cannot reach the pairing service. Check internet access or use Manual pairing.',
         'server-error': 'Pairing service unavailable. Try Manual pairing.'
       };
+      diagnostic('Signaling error: '+(Object.hasOwn(reasons,error.type)?error.type:'unknown'));
       fail(reasons[error.type] || 'Could not connect. Check internet access and try again.');
     });
     broker.on('open', () => {
@@ -252,12 +265,15 @@ function pair(target) {
       clearTimeout(timer);
       if (target) {
         status('Connecting to room…');
-        bindPeer(broker.connect('ferrylane-' + target, {serialization:'raw', reliable:true}));
+        bindPeer(broker.connect('ferrylane-' + target, {serialization:'raw', reliable:true, metadata:{ferryVersion:2}}));
       } else {
         el('display').textContent = code;
         const invite = new URL(location.pathname, location.origin);
         invite.searchParams.set('room', code);
         el('shortInvite').href = invite.href;
+        const qr=qrcode(0,'M');qr.addData(invite.href);qr.make();
+        el('qr').src=qr.createDataURL(5,20);el('qr').hidden=false;
+        diagnostic('Room registered; waiting for second phone');
         el('roomCode').hidden = false;
         status('Enter this code on the second phone. Keep this tab open.');
       }
@@ -330,3 +346,9 @@ if (linkedRoom && !location.hash && !el('quick').hidden) {
   codeInput.value = linkedRoom;
   joinCurrentCode();
 }
+
+el('cancel').onclick = () => cancelBatch(true);
+el('copyDiag').onclick = async () => {
+  try { await navigator.clipboard.writeText(diagnosticEvents.join('\n')); el('copyDiag').textContent='Copied'; }
+  catch { el('copyDiag').textContent='Select and copy the log above'; }
+};

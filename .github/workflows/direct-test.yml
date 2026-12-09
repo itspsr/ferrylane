@@ -1,7 +1,7 @@
 name: Test direct file transfer
 on:
   push:
-    paths: ['docs/direct.*', 'docs/file-store.js', 'tests/direct_browser.py', '.github/workflows/direct-test.yml']
+    paths: ['docs/direct.*', 'docs/queue.js', 'docs/file-store.js', 'tests/direct_browser.py', '.github/workflows/direct-test.yml']
   workflow_dispatch:
 permissions:
   contents: read

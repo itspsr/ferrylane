@@ -24,7 +24,7 @@ def transfer(sender, receiver, size):
     receiver.locator("#accept").click()
     receiver.get_by_text("Received. Tap Save to keep the file.").wait_for()
     with receiver.expect_download() as download:
-        receiver.locator("#result a").click()
+        receiver.locator("#result a").last.click()
     assert download.value.suggested_filename == filename
     assert download.value.path().read_bytes() == data
     sender.get_by_text("Received on the other phone.").wait_for()
@@ -52,10 +52,61 @@ def large_transfer(sender, receiver, size):
             time.sleep(2)
         elapsed = time.monotonic() - start
         with receiver.expect_download() as download:
-            receiver.locator("#result a").click()
+            receiver.locator("#result a").last.click()
         with path.open("rb") as source, download.value.path().open("rb") as saved:
             assert hashlib.file_digest(source, "sha256").digest() == hashlib.file_digest(saved, "sha256").digest()
         print(f"Verified {size // 1048576} MiB in {elapsed:.1f}s ({size/1048576/elapsed:.1f} MiB/s), CI loopback", flush=True)
+
+
+def queue_recovery(first, second):
+    first.wait_for_function("enhanced")
+    files = [{"name": name, "mimeType":"application/octet-stream", "buffer":os.urandom(size)}
+             for name, size in (("resume.bin", 5 * 1024**2), ("notes.bin", 1024))]
+    first.locator("#file").set_input_files(files)
+    first.locator("#send").click()
+    second.get_by_text("Remaining transfer:", exact=False).wait_for()
+    second.evaluate("""() => {
+        const original = channel.send.bind(channel);
+        channel.send = value => {
+            if (typeof value === 'string' && JSON.parse(value).type === 'ack') {
+                channel.close();
+                return;
+            }
+            original(value);
+        };
+    }""")
+    second.locator("#accept").click()
+    first.wait_for_function("stopped")
+    first.goto(first.url.split("?")[0])
+    second.goto(first.url)
+    first.locator("#create").click()
+    first.locator("#roomCode").wait_for()
+    second.goto(first.locator("#shortInvite").get_attribute("href"))
+    first.wait_for_function("enhanced")
+    first.locator("#file").set_input_files(files)
+    first.locator("#send").click()
+    second.locator("#accept").wait_for()
+    second.evaluate("""() => {
+        const original = channel.send.bind(channel);
+        channel.send = value => {
+            if (typeof value === 'string' && JSON.parse(value).type === 'ready' &&
+                JSON.parse(value).index === 0) window.testResumeOffset = JSON.parse(value).offset;
+            original(value);
+        };
+    }""")
+    second.locator("#accept").click()
+    second.get_by_text("Received. Tap Save to keep the file.").wait_for()
+    assert second.evaluate("window.testResumeOffset") == 1024**2
+    for file in files:
+        with second.expect_download() as dl:
+            second.get_by_role("link", name="Save "+file["name"], exact=True).click()
+        assert dl.value.path().read_bytes() == file["buffer"]
+    # A fresh offer can be cancelled before it is accepted on either phone.
+    first.locator("#send").click()
+    second.locator("#request").wait_for()
+    second.locator("#cancel").click()
+    first.get_by_text("Transfer cancelled.", exact=True).wait_for()
+    assert first.locator("#send").is_enabled()
 
 
 with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as playwright:
@@ -96,6 +147,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             large_transfer(first, second, 1024 ** 3)
         elif mixed:
             large_transfer(first, second, 129 * 1024 ** 2)
+        queue_recovery(first, second)
         first.context.close()
         second.context.close()
     browser.close()

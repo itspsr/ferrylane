@@ -17,7 +17,17 @@ async function database() {
   if (!storageDB) storageDB = new Promise((resolve,reject) => {
     const r = indexedDB.open('ferrylane-resume-v1',1);
     r.onupgradeneeded = () => r.result.createObjectStore('blocks');
-    r.onsuccess = () => resolve(r.result);
+    r.onsuccess = () => {
+      const db=r.result;
+      // Date-prefixed session keys allow stale receive files to expire together.
+      const tx=db.transaction('blocks','readwrite');
+      const cutoff=String(Date.now()-7*86400000);
+      if (!sessionStorage.ferryCheckpoint || sessionStorage.ferryCheckpoint.slice(0,13)>=cutoff) {
+        tx.objectStore('blocks').delete(IDBKeyRange.upperBound([cutoff]));
+      }
+      tx.oncomplete=()=>resolve(db);
+      tx.onabort=()=>reject(tx.error);
+    };
     r.onerror = () => reject(r.error);
   });
   return storageDB;
@@ -33,7 +43,7 @@ async function blocks(action, mode='readonly') {
 }
 function localKey(id) {
   // Retain checkpoints through reloads, isolated from parallel rooms in other tabs.
-  if (!sessionStorage.ferryCheckpoint) sessionStorage.ferryCheckpoint = crypto.randomUUID();
+  if (!sessionStorage.ferryCheckpoint) sessionStorage.ferryCheckpoint = Date.now()+'-'+crypto.randomUUID();
   return [sessionStorage.ferryCheckpoint,id];
 }
 function range(id) { return IDBKeyRange.bound([...localKey(id),0],[...localKey(id),Number.MAX_SAFE_INTEGER]); }
@@ -74,6 +84,18 @@ async function cancelBatch(local, reason='Transfer cancelled.') {
 }
 function disconnectBatch() {
   if (!batch) return;
+  const active=batch;
+  if(active.side==='receive') {
+    const discard=el('discard');
+    discard.hidden=false;
+    discard.onclick=async()=>{
+      discard.disabled=true;
+      try {
+        for(const f of active.files) if(!retainedDownloads.has(f.id))await removePartial(f.id);
+        discard.hidden=true;info('Incomplete downloads removed.');
+      } finally { discard.disabled=false; }
+    };
+  }
   resetBatch('Transfer paused. Retry pairing in these tabs and select the same files to resume.');
   diagnostic('Transfer interrupted; committed blocks retained');
 }

@@ -1,7 +1,8 @@
-FerryLane Direct supports up to **4 GiB per file** between iPhone and Android browsers. Open the [transfer page](https://itspsr.github.io/ferrylane/direct.html), pair with a room code, approve the incoming file and tap Save.
+Open [FerryLane Direct](https://itspsr.github.io/ferrylane/direct.html) on both phones. Create a room and scan its QR with the other phone. Code and short-link pairing are also available.
 
-Large transfers use browser-managed disk storage, batched reads and receiver acknowledgements. Both tabs must stay active. Files over 128 MiB require compatible writable storage and sufficient space. Transfer speed varies by network and hardware.
+- Queue up to 100 files, with a 4 GiB limit per file. Review names, total size and the estimated space available, then accept once.
+- Track the active file, bytes transferred, speed and estimated time left. Cancel on either phone to clear partial data.
+- To resume, reconnect using the same browser tabs and reselect the same unfinished files. FerryLane checks the content and continues from the last committed 1 MiB block. Each completed file has its own Save link.
+- Open Connection diagnostics to view and copy timestamped pairing and connection events. The report omits room codes and filenames.
 
-This release includes refreshed preview artwork, an animated walkthrough, the setup guide and search metadata. The optional computer-hosted mode retains its 2 GiB per-file limit. Its Python wheel and source distribution are attached below. The container is available as `ghcr.io/itspsr/ferrylane:1.1.1`.
-
-Version 1.1.1 adds a disk-backed IndexedDB option for WebKit browsers whose workers cannot access private files, clearer storage errors and the new FerryLane icon.
+Use current code-room mode on both phones for these features. Manual pairing and older peers support single-file sending. Browser quota and available disk space determine how much can be received. The optional Python host package and container are also versioned 1.2.0.

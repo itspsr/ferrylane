@@ -36,12 +36,12 @@ Send photos, videos, PDFs and other files in either direction using two mobile b
 
 ## Install the Python package
 
- Download the wheel below, install it with `python -m pip install ferrylane-1.1.1-py3-none-any.whl`, then run `ferrylane`. Python 3.9 or later is required.
+ Download the wheel below, install it with `python -m pip install ferrylane-1.2.0-py3-none-any.whl`, then run `ferrylane`. Python 3.9 or later is required.
 
 
 ## Container package
 
-Run `docker run --rm -it -p 8765:8765 ghcr.io/itspsr/ferrylane:1.1.1`. On your phones, use the host computer's Wi-Fi IP address and port 8765. The terminal prints the room code.
+Run `docker run --rm -it -p 8765:8765 ghcr.io/itspsr/ferrylane:1.2.0`. On your phones, use the host computer's Wi-Fi IP address and port 8765. The terminal prints the room code.
 
 ## How the room works
 

@@ -66,6 +66,12 @@ Everyone with the code and network access can upload and download all room files
 
 Python standard library server in `ferrylane/server.py`, mobile browser interface in `ferrylane/index.html`, original app icon and demo media in `assets/`. Apache License 2.0. The page includes a descriptive search title, description and social preview metadata. Public search indexing requires a publicly accessible project or documentation page.
 
+## First test
+
+Send a small photo first and open it on the receiving phone. Keep both browsers active during a larger transfer.
+
+[Start sharing in three steps](#start-sharing-in-three-steps) · [Explore more projects by Pratik Kumar](https://itspsr.github.io/projects.html#start-here)
+
 ## Support FerryLane
 
 If you love my work on FerryLane, you can support its development with a Bitcoin donation. Scan the QR code or copy this address into your Bitcoin wallet.
